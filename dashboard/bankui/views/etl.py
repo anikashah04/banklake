@@ -123,14 +123,6 @@ def home():
         return
     c = counts()
     st.image(_svg(c), width="stretch")
-    v = _validation_summary()
-    if v:
-        st.markdown(f"<div class='bl-done{'' if v['status'] == 'SUCCESS' else ' warn'}'>Validation: {v['passed']}/{v['total']} checks passed · Run {v['run_id']}</div>", unsafe_allow_html=True)
-    else:
-        st.markdown("<div class='bl-done warn'>Validation: not run yet</div>", unsafe_allow_html=True)
-    from . import home as _home
-    _home._kpis(_home._facts())
-    _home._activity()
 
 
 # ---------------------------------------------------------------- 2. ingestion
