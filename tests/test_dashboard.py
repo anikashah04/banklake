@@ -4,7 +4,7 @@ from pathlib import Path
 from streamlit.testing.v1 import AppTest
 
 APP = str(Path(__file__).resolve().parents[1] / "dashboard" / "app.py")
-NAV = ["home", "ingestion", "transformation", "reporting", "validation", "overview"]
+NAV = ["home", "ingestion", "transformation", "reporting", "validation"]
 
 
 def _pages(at):
@@ -28,17 +28,6 @@ def test_every_page_renders(lake):
         assert not at.exception, (p, [e.value for e in at.exception])
 
 
-def test_pipeline_diagram_shows_real_counts_and_masking(lake):
-    from banklake.schemas import ORDER
-    from bankui import helpers
-    from bankui.views import etl
-    svg = etl._svg(etl.counts())
-    total_silver = sum(helpers.count("silver", e) for e in ORDER)
-    assert f">{total_silver:,}<" in svg
-    for word in ("Source", "Bronze Ingestion", "Silver Merge", "Silver Transform", "Gold", "BI reports", "MASKED", "UNMASKED", "1  INGESTION", "2  TRANSFORMATION", "3  REPORTING"):
-        assert word in svg, word
-
-
 def test_validation_page_lists_every_source_table(lake):
     from banklake.schemas import ORDER
     at = AppTest.from_file(APP, default_timeout=120).run()
@@ -58,7 +47,7 @@ def test_every_page_survives_an_empty_lake(tmp_path):
 from streamlit.testing.v1 import AppTest
 at = AppTest.from_file({APP!r}, default_timeout=120).run()
 pages = {{(i['url_pathname'] or 'home'): h for h, i in at._registered_pages.items() if 'url_pathname' in i}}
-assert len(pages) == 6, pages
+assert len(pages) == 5, pages
 bad = []
 for name, h in pages.items():
     at._page_hash = h
@@ -66,7 +55,7 @@ for name, h in pages.items():
     if at.exception:
         bad.append((name, [e.value for e in at.exception]))
     if name == 'home':
-        assert any(b.label == 'Start with Ingestion' for b in at.button), 'Home must point a first-time user to Ingestion'
+        assert any(b.label == 'Open Ingestion' for b in at.button), 'Home must point a first-time user to Ingestion'
     elif name != 'ingestion':   # Ingestion has its own source databases, so it works before anything else exists
         assert any('No data in the lake yet' in m.value for m in at.markdown), name
     else:
@@ -113,8 +102,8 @@ def test_every_safe_button_on_every_page_does_something(lake):
 
 
 def test_every_page_has_the_same_step_bar_with_the_current_step_marked(lake):
-    labels = ["Home", "Step 1: Ingestion", "Step 2: Transformation", "Step 3: Reporting and BI", "Step 4: Validation", "Pipeline Overview"]
-    order = ["home", "ingestion", "transformation", "reporting", "validation", "overview"]
+    labels = ["Home", "Step 1: Ingestion", "Step 2: Transformation", "Step 3: Reporting and BI", "Step 4: Validation"]
+    order = ["home", "ingestion", "transformation", "reporting", "validation"]
     at = AppTest.from_file(APP, default_timeout=120).run()
     pages = _pages(at)
     for name in order:
@@ -127,21 +116,6 @@ def test_every_page_has_the_same_step_bar_with_the_current_step_marked(lake):
         assert [b.key for b in cur] == [f"step_current_{name}"], (name, [b.key for b in cur])
         assert not [b for b in steps if str(b.key).startswith("step_next_")], name         # no "next" highlight: every tab looks the same
         assert not [b for b in at.button if b.label.startswith(("Next:", "Back"))], name       # no second set of forward buttons
-
-
-def test_home_continue_button_follows_real_progress():
-    from datetime import date
-
-    from bankui.views import home
-    d = date(2026, 7, 1)
-    base = dict(through=None, rd=None, done={"silver_merge": 0, "silver_transform": 0, "gold": 0}, ready=0, n_reports=18)
-    assert home._next_step(base)[:2] == ("Start with Ingestion", "ingestion")
-    assert home._next_step(dict(base, through=d, rd=d))[:2] == ("Continue to Transformation", "transformation")
-    half = dict(base, through=d, rd=d, done={"silver_merge": 23, "silver_transform": 52, "gold": 3})
-    assert home._next_step(half)[:2] == ("Continue to Transformation", "transformation")
-    full = dict(half, ready=5)
-    label, page, why = home._next_step(full)
-    assert (label, page) == ("Open Reporting", "reporting") and "5 of 18 reports" in why
 
 
 def test_run_chain_always_starts_at_the_source(monkeypatch):

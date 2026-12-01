@@ -29,16 +29,15 @@ pages = {
     "transformation": P(etl.transformation, title="Step 2: Transformation", icon=":material/transform:", url_path="transformation"),
     "reporting": P(etl.reporting, title="Step 3: Reporting and BI", icon=":material/bar_chart:", url_path="reporting"),
     "validation": P(etl.validation, title="Step 4: Validation", icon=":material/fact_check:", url_path="validation"),
-    "overview": P(etl.home, title="Pipeline Overview", icon=":material/account_tree:", url_path="overview"),
 }
 nav.PAGES.update(pages)
 current = st.navigation(list(pages.values()), position="hidden")   # one navigation bar only: the step bar under the title
 
 # ------------------------------------------------------------------ header: one navy bar, one row of tabs, compact Refresh
 key = next((k for k, p in pages.items() if p is current), "home")
-legacy_page = key in ("overview", "validation")   # these two still show the run strip and Actions
+legacy_page = key == "validation"   # these two still show the run strip and Actions
 FLOW = ["home", "ingestion", "transformation", "reporting", "validation"]
-STEP_LABEL = {"home": "Home", "ingestion": "Step 1: Ingestion", "transformation": "Step 2: Transformation", "reporting": "Step 3: Reporting and BI", "validation": "Step 4: Validation", "overview": "Pipeline Overview"}
+STEP_LABEL = {"home": "Home", "ingestion": "Step 1: Ingestion", "transformation": "Step 2: Transformation", "reporting": "Step 3: Reporting and BI", "validation": "Step 4: Validation"}
 BRAND = ('<div class="bl-brand2"><svg width="34" height="34" viewBox="0 0 34 34" xmlns="http://www.w3.org/2000/svg">'
          '<rect x="1" y="1" width="32" height="32" rx="8" fill="#000" stroke="#86BC25" stroke-width="1.6"/>'
          '<path d="M7 12 q5 -5 10 0 t10 0" fill="none" stroke="#86BC25" stroke-width="2.4" stroke-linecap="round"/>'
@@ -46,13 +45,13 @@ BRAND = ('<div class="bl-brand2"><svg width="34" height="34" viewBox="0 0 34 34"
          '<path d="M7 25 q5 -5 10 0 t10 0" fill="none" stroke="#F58220" stroke-width="2.4" stroke-linecap="round"/></svg>'
          '<span class="wm">Bank<b>Lake</b></span></div>')
 with st.container(key="bl_head"):
-    cols = st.columns([1.5, 0.8, 1.15, 1.35, 1.5, 1.2, 1.2, 0.8], gap="small", vertical_alignment="center")
+    cols = st.columns([1.7, 0.8, 1.3, 1.6, 1.7, 1.4, 0.9], gap="small", vertical_alignment="center")
     cols[0].markdown(BRAND, unsafe_allow_html=True)
-    for col, (pk, label) in zip(cols[1:7], STEP_LABEL.items()):
+    for col, (pk, label) in zip(cols[1:6], STEP_LABEL.items()):
         cls = "step_current" if pk == key else "step_other"
         if col.button(label, key=f"{cls}_{pk}", width="stretch") and pk != key:
             nav.open_page(pk)
-    with cols[7]:
+    with cols[6]:
         if st.button("Refresh", key="bl_refresh", icon=":material/refresh:", width="stretch", help="Reload the logs and tables"):
             st.cache_data.clear()
             st.rerun()

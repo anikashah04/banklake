@@ -146,6 +146,16 @@ button[kind="primary"]:hover {{ background:#2A2D2C; border-color:#2A2D2C; color:
 .bl-feed, .bl-feed tr, .bl-feed th {{ border:none; }}
 .bl-feed td.t {{ color:{MUTED}; white-space:nowrap; padding-right:.7rem; font-variant-numeric:tabular-nums; }}
 .bl-feed td.r {{ text-align:right; font-variant-numeric:tabular-nums; color:{MUTED}; }}
+.bl-sec {{ font-size:.7rem; text-transform:uppercase; letter-spacing:.08em; color:{MUTED}; margin:.4rem 0 .5rem 0; }}
+.bl-stage {{ background:#fff; border:1px solid {LINE}; border-top:2px solid #C5CBC9; border-radius:6px; padding:.8rem .8rem .6rem; min-height:12.5rem; margin-bottom:.4rem; }}
+.bl-stage.done {{ border-top-color:{GREEN}; }}
+.bl-stage.live {{ border-top-color:#161817; box-shadow:0 0 0 2px #16181714; }}
+.bl-stage .n {{ font-size:.66rem; color:{MUTED}; margin-bottom:.15rem; letter-spacing:.06em; }}
+.bl-stage .t {{ font-weight:600; font-size:.92rem; color:{INK}; margin-bottom:.4rem; min-height:2.4em; }}
+.bl-stage .rows {{ margin-top:.6rem; }}
+.bl-stage .f {{ display:flex; justify-content:space-between; font-size:.8rem; color:{MUTED}; padding:.3rem 0; border-top:1px solid #EFF1F0; }}
+.bl-stage .f b {{ color:{INK}; font-weight:550; font-variant-numeric:tabular-nums; }}
+.bl-link {{ margin-top:5.2rem; text-align:center; color:#9AA3A0; font-size:1rem; }}
 .bl-empty {{ color:{MUTED}; font-size:.82rem; padding:.4rem 0; }}
 </style>
 """
