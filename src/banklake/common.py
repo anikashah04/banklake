@@ -19,6 +19,23 @@ def layer_path(layer: str, name: str) -> Path:
     return LAKE / layer / name
 
 
+def _spark_memory():
+    """(driver memory, JIT code cache). Defaults suit a normal machine; on a small container (cgroup limit under 4 GB, for example
+    Streamlit Community Cloud) smaller values keep the JVM from failing to start. BANKLAKE_SPARK_MEM / BANKLAKE_SPARK_CODECACHE override."""
+    mem, cache = os.environ.get("BANKLAKE_SPARK_MEM"), os.environ.get("BANKLAKE_SPARK_CODECACHE")
+    limit = None
+    for f in ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"):
+        try:
+            v = open(f).read().strip()
+            if v.isdigit():
+                limit = int(v)
+                break
+        except OSError:
+            pass
+    small = limit is not None and limit < 4 * 1024 ** 3
+    return mem or ("768m" if small else "2g"), cache or ("128m" if small else "512m")
+
+
 def get_spark():
     """Local Spark session (2 cores). Created once per process."""
     global _spark
@@ -39,9 +56,9 @@ def get_spark():
             .config("spark.sql.shuffle.partitions", "4")
             .config("spark.ui.enabled", "false")
             .config("spark.sql.session.timeZone", "UTC")
-            .config("spark.driver.memory", "2g")
+            .config("spark.driver.memory", _spark_memory()[0])
             # 66 different SQL plans in one session fill the JVM's default 128 MB code cache; when it is full the JIT compiler switches off and Spark slows down
-            .config("spark.driver.extraJavaOptions", "-XX:ReservedCodeCacheSize=512m -XX:+UseCodeCacheFlushing")
+            .config("spark.driver.extraJavaOptions", f"-XX:ReservedCodeCacheSize={_spark_memory()[1]} -XX:+UseCodeCacheFlushing")
             .getOrCreate()
         )
         _spark.sparkContext.setLogLevel("ERROR")
