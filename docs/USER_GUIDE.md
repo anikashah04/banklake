@@ -109,7 +109,7 @@ Yes: set is_active to N for a pipeline in the metadata table (pipeline_metadata)
 
 | Page | What it is | How to use it |
 |---|---|---|
-| Overview | Pipeline health and the end-to-end flow, computed from the execution logs. | Read the metric strip, then the stage cards. Open Actions in the header to generate data or run pipelines. |
+| Home | The Data Lakehouse Overview: run the whole pipeline and watch each stage box update, with an action button in every box. | Pick a run date and press Run Entire Pipeline, or open a stage from its box. |
 | Source & Ingestion | Where the source files come from. Every file that arrives is logged, and a file with the same content is never loaded twice. | Use the buttons to create fictional bank data or add a new day of activity. The table at the bottom is the receipt for every file. |
 | Bronze Layer | A faithful copy of what arrived, stored as text, with the file name and load time added. Nothing is fixed or removed here. | Pick a table to see its first rows. The summary shows how many files loaded, were skipped as duplicates or were rejected. |
 | Silver Merge | Applies new, changed and deleted records to the current picture of each table. Deleted records are flagged, not erased. | The big numbers add up what happened to the records: new, changed, deleted, ignored (too old) and duplicates removed. |

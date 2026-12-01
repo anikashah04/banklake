@@ -9,3 +9,4 @@ plotly>=5.18
 pytest
 cryptography
 sqlglot
+altair

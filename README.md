@@ -73,7 +73,7 @@ Demo-grade crypto: the key comes from `BANKLAKE_MASK_KEY`; in production it woul
 ## Dashboard pages
 | Page | What it shows |
 |---|---|
-| ETL Pipeline | Source → 1 Ingestion (Bronze) → 2 Transformation (Silver Merge, Silver Transform, Gold) → 3 Reporting (BI), with live row counts and masked/unmasked layers |
+| Home (Data Lakehouse Overview) | Run Entire Pipeline (Source Extraction → Bronze Ingestion → Silver → Gold) and the live pipeline boxes, each with its status, counts and an action button |
 | 1 Ingestion | three source databases, one **Start Ingestion** button, load-frequency rules, live pipeline diagram, per-table results and Bronze inspector |
 | 2 Transformation | Single pipeline view (Bronze → Silver Merge → Silver Transform → Gold) with real status colours; pick Silver or Gold, search a transformation (89 procedures named by target table), Run (missing upstream tables run first), View Details for Teradata SQL, Athena SQL, EMR script, target data, metadata and audit log |
 | 3 Reporting and BI | 18 reports in four kinds (Dashboard: key numbers and four charts; Report: table with totals plus a chart; Regulatory: fixed-format return that reconciles to Gold; BI: pick your own chart from 17 types) for any report date, export CSV; View Details shows lineage, SQL, data quality and audit log; the original BI dashboards sit behind their own button |
@@ -96,6 +96,12 @@ Demo-grade crypto: the key comes from `BANKLAKE_MASK_KEY`; in production it woul
 - **AWS (hybrid):** point `common.layer_path` at `s3://` paths, register tables in Glue, query Gold with Athena, run one Spark job on EMR for the cloud demo, trigger ingestion with Lambda, chain pipelines with Step Functions. Set an AWS Budget alert first and shut down EMR after every demo.
 - **Benchmarks for the report:** CSV vs Parquet, full vs incremental, Pandas vs PySpark at increasing sizes.
 
+## Deploy
+The dashboard is one Streamlit app (`dashboard/app.py`). It needs Java for Spark; `packages.txt` and the `Dockerfile` install it. Data is synthetic and is generated on first use (Home, then Run Entire Pipeline, or the "Build the demo" button on an empty lake).
+- Docker (a VM with at least 4 GB RAM is safer for Spark): `docker build -t banklake .` then `docker run -p 8501:8501 banklake`, and open http://localhost:8501.
+- Streamlit Community Cloud: point it at `dashboard/app.py`; the disk is temporary and memory is small, so Spark steps may be slow or fail.
+Neither route has been run end to end yet.
+
 ## Confidentiality
 
 Keep this project and your internship report separate. Use fictional names only, write everything from scratch, and
@@ -109,4 +115,4 @@ procedure names, screenshots, logs or configuration.
 2. **2 Transformation**: the date carries over from Ingestion. Choose Silver or Gold, pick a table and press **Run**, or **Run All** for the whole layer. Tables whose Bronze data is not loaded yet are skipped with a plain message, and missing upstream tables are run first. **View Details** shows the Teradata and Athena SELECTs, the EMR PySpark script, target data, metadata and audit log. **Next: Reporting** appears when the layer is done.
 3. **3 Reporting and BI**: same date again. Pick a report (Dashboard, Report, Regulatory or BI), press **Load Report Data** if Gold is not loaded for that date, and read it. Every report has a CSV download; BI lets you choose the chart type, measure and breakdown.
 
-Personal data is masked at Bronze and stays masked in every later layer of this flow. The older Overview and Validation pages still describe the earlier pipeline.
+Personal data is masked at Bronze and stays masked in every later layer of this flow. The older Validation page still describes the earlier pipeline.
