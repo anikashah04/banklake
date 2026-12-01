@@ -17,7 +17,7 @@ from ..components import badge, fmt_int, strip, table
 SOURCE_SYSTEM = "Finacle core banking (Teradata)"
 EXAMPLE = {"NAME": "Aarav Mehta", "EMAIL": "aarav@example.com", "ACCOUNT": "123456789012", "PHONE": "9876543210"}
 INK, MUTE, LINE = "#1F2937", "#6B7280", "#CBD2DC"
-NAVY, GREEN, AMBER = "#111111", "#00836A", "#F58220"
+NAVY, GREEN, AMBER = "#111111", "#1F7A55", "#B98A2E"
 
 
 def _has_data():
@@ -78,7 +78,7 @@ def _svg(c):
     src, br, mg, sv = tot(c["source"]), tot(c["bronze"]), tot(c["silver_merge"]), tot(c["silver"])
     n_gold = sum(v is not None for v in c["gold"].values())
     W, H = 1240, 250
-    o = [f'<svg viewBox="0 0 {W} {H}" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Times New Roman, Times, serif">',
+    o = [f'<svg viewBox="0 0 {W} {H}" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">',
          f'<defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="{MUTE}"/></marker></defs>']
 
     def group(x, w, title, color):
@@ -128,6 +128,9 @@ def home():
         st.markdown(f"<div class='bl-done{'' if v['status'] == 'SUCCESS' else ' warn'}'>Validation: {v['passed']}/{v['total']} checks passed · Run {v['run_id']}</div>", unsafe_allow_html=True)
     else:
         st.markdown("<div class='bl-done warn'>Validation: not run yet</div>", unsafe_allow_html=True)
+    from . import home as _home
+    _home._kpis(_home._facts())
+    _home._activity()
 
 
 # ---------------------------------------------------------------- 2. ingestion
@@ -143,7 +146,7 @@ def _pipeline_svg(snap, arrows, src_rows):
     ext = sum(t["extracted"] for t in tabs)
     trn = sum(t["transformed"] for t in tabs)
     ins = sum(t["inserted"] for t in tabs)
-    o = ['<svg viewBox="0 0 1180 392" xmlns="http://www.w3.org/2000/svg" font-family="Times New Roman,Times,serif" text-rendering="geometricPrecision">']
+    o = ['<svg viewBox="0 0 1180 392" xmlns="http://www.w3.org/2000/svg" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" text-rendering="geometricPrecision">']
     o.append("<defs>")
     for k, col in ARROW.items():
         o.append(f'<marker id="a_{k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'

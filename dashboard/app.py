@@ -53,7 +53,7 @@ with st.container(key="bl_head"):
         if col.button(label, key=f"{cls}_{pk}", width="stretch") and pk != key:
             nav.open_page(pk)
     with cols[7]:
-        if st.button("Refresh", key="bl_refresh", width="stretch", help="Reload the logs and tables"):
+        if st.button("Refresh", key="bl_refresh", icon=":material/refresh:", width="stretch", help="Reload the logs and tables"):
             st.cache_data.clear()
             st.rerun()
 

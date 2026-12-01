@@ -7,8 +7,7 @@ import streamlit as st
 from banklake import ingest, meta, pipeline_run
 from banklake.transform import catalog, engine
 
-from .. import flow, nav
-from ..layout import CTRL
+from .. import flow, nav, state
 from ..components import badge
 from . import etl, report
 
@@ -51,45 +50,95 @@ def _next_step(f):
     return "Open Reporting", "reporting", f"{f['ready']} of {f['n_reports']} reports are ready for {f['rd']:%d %b %Y}."
 
 
+def _last_run():
+    """Timestamp of the latest ingestion or layer run, from the logs (None when nothing has run)."""
+    cands = []
+    for q in ("SELECT max(end_ts) t FROM ingestion_runs", "SELECT max(timestamp) t FROM layer_audit_log"):
+        try:
+            t = meta.query(q)[0]["t"]
+        except Exception:
+            t = None
+        if t:
+            cands.append(str(t)[:19].replace("T", " "))
+    return max(cands) if cands else None
+
+
+def _header():
+    env = "Development" if state.environment() == "LOCAL" else "AWS"
+    last = _last_run()
+    working = pipeline_run.busy()
+    dot = "<span class='dot'></span>" if working or last else "<span class='dot off'></span>"
+    st.markdown(
+        "<div class='bl-ph'><div><h1>Data Lakehouse Overview</h1>"
+        "<div class='sub'>An overview of ingestion, transformation, reporting and validation across the BankLake medallion layers.</div></div>"
+        f"<div class='meta'><div><div class='k'>Environment</div><div class='v'>{dot}{env}</div></div>"
+        f"<div><div class='k'>Last pipeline execution</div><div class='v'>{html.escape(last or 'No run yet')}</div></div></div></div>",
+        unsafe_allow_html=True)
+
+
+def _kpis(f):
+    d, t, v = f["done"], f["total"], etl._validation_summary()
+    silver_done, silver_all = d["silver_merge"] + d["silver_transform"], t["silver_merge"] + t["silver_transform"]
+    tiles = [("Loaded through", f"{f['through']:%d %b %Y}" if f["through"] else "-", "Bronze ingestion", False),
+             ("Silver tables", f"{silver_done} / {silver_all}", "merge and transform", silver_done == silver_all and silver_all > 0),
+             ("Gold tables", f"{d['gold']} / {t['gold']}", "reporting layer", d["gold"] == t["gold"] and t["gold"] > 0),
+             ("Reports ready", f"{f['ready']} / {f['n_reports']}", f"report date {f['rd']:%d %b %Y}" if f["rd"] else "no report date", f["ready"] == f["n_reports"] and f["n_reports"] > 0),
+             ("Checks passed", f"{v['passed']} / {v['total']}" if v else "-", v["run_id"] if v else "validation not run", bool(v) and v["passed"] == v["total"])]
+    for col, (k, val, sub, ok) in zip(st.columns(5), tiles):
+        col.markdown(f"<div class='bl-kpi{' ok' if ok else ''}'><div class='k'>{html.escape(k)}</div><div class='v'>{html.escape(val)}</div>"
+                     f"<div class='s'>{html.escape(sub)}</div></div>", unsafe_allow_html=True)
+
+
+def _activity():
+    rows = meta.query("SELECT layer, target_table_name, report_date, status, output_count, timestamp FROM layer_audit_log ORDER BY rowid DESC LIMIT 9")
+    if not rows:
+        body = "<div class='bl-empty'>Nothing has run yet. Use Run Entire Pipeline to start.</div>"
+    else:
+        body = "<table class='bl-feed'>" + "".join(
+            f"<tr><td class='t'>{html.escape(str(r['timestamp'])[5:16])}</td><td>{html.escape(str(r['target_table_name']))}</td>"
+            f"<td>{badge(r['status'])}</td><td class='r'>{(r['output_count'] or 0):,} rows</td></tr>" for r in rows) + "</table>"
+    st.markdown(f"<div class='bl-panel'><div class='ph'>Recent activity</div>{body}</div>", unsafe_allow_html=True)
+
+
 def page():
     meta.init_db()
     f = _facts()
+    _header()
+    _kpis(f)
     label, target, why = _next_step(f)
     working = pipeline_run.busy()
-    with st.container(key="home_bar"):
-        a, b = st.columns([sum(CTRL[:2]) + CTRL[2], sum(CTRL[3:])], vertical_alignment="center")
-        a.markdown(f"<span class='bl-bar-text'>{html.escape('Run in progress' if working else why)}</span>", unsafe_allow_html=True)
-        if b.button(label, width="stretch", key="home_continue", disabled=working):
-            nav.open_page(target)
-
-    _run_panel()
-    run, d = f["run"], f["done"]
-    t = f["total"]
-    ing_state = "NOT STARTED" if not run else ("RUNNING" if ingest.running() else run["status"])
-    ing_m = [("Loaded through", f"{f['through']:%d %b %Y}" if f["through"] else "-"),
-             ("Tables loaded", f"{run['tables_ok']} / {run['tables_total']}" if run else "-")]
-    silver_done = d["silver_merge"] + d["silver_transform"]
-    silver_all = t["silver_merge"] + t["silver_transform"]
-    if f["rd"] is None:
-        tr_state = "NOT STARTED"
-    else:
-        tr_state = "COMPLETED" if d["gold"] == t["gold"] and silver_done == silver_all else "NOT STARTED" if not (silver_done or d["gold"]) else "RUNNING" if engine.running() else "PARTIAL"
-    tr_m = [("Silver tables", f"{silver_done} / {silver_all}"), ("Gold tables", f"{d['gold']} / {t['gold']}")]
-    rp_state = "NOT READY" if f["ready"] == 0 else "READY"
-    rp_m = [("Reports ready", f"{f['ready']} / {f['n_reports']}"), ("Report date", f"{f['rd']:%d %b %Y}" if f["rd"] else "-")]
-    v = etl._validation_summary()
-    va_state = "NOT STARTED" if not v else v["status"]
-    va_m = [("Checks passed", f"{v['passed']} / {v['total']}" if v else "-"), ("Run", v["run_id"] if v else "-")]
-
-    cards = [("1", "Ingestion", ing_state, ing_m, "ingestion", "Open Ingestion"),
-             ("2", "Transformation", tr_state, tr_m, "transformation", "Open Transformation"),
-             ("3", "Reporting and BI", rp_state, rp_m, "reporting", "Open Reporting"),
-             ("4", "Validation", va_state, va_m, "validation", "Open Validation")]
-    for col, (n, title, state, metrics, page_key, btn) in zip(st.columns(4), cards):
-        with col:
-            _card(n, title, state, metrics)
-            if st.button(btn, key=f"home_{page_key}", width="stretch"):
-                nav.open_page(page_key)
+    left, right = st.columns([2.1, 1], gap="medium")
+    with left:
+        _run_panel(label, target, "Run in progress" if working else why)
+        run, d = f["run"], f["done"]
+        t = f["total"]
+        ing_state = "NOT STARTED" if not run else ("RUNNING" if ingest.running() else run["status"])
+        ing_m = [("Loaded through", f"{f['through']:%d %b %Y}" if f["through"] else "-"),
+                 ("Tables loaded", f"{run['tables_ok']} / {run['tables_total']}" if run else "-")]
+        silver_done = d["silver_merge"] + d["silver_transform"]
+        silver_all = t["silver_merge"] + t["silver_transform"]
+        if f["rd"] is None:
+            tr_state = "NOT STARTED"
+        else:
+            tr_state = "COMPLETED" if d["gold"] == t["gold"] and silver_done == silver_all else "NOT STARTED" if not (silver_done or d["gold"]) else "RUNNING" if engine.running() else "PARTIAL"
+        tr_m = [("Silver tables", f"{silver_done} / {silver_all}"), ("Gold tables", f"{d['gold']} / {t['gold']}")]
+        rp_state = "NOT READY" if f["ready"] == 0 else "READY"
+        rp_m = [("Reports ready", f"{f['ready']} / {f['n_reports']}"), ("Report date", f"{f['rd']:%d %b %Y}" if f["rd"] else "-")]
+        v = etl._validation_summary()
+        va_state = "NOT STARTED" if not v else v["status"]
+        va_m = [("Checks passed", f"{v['passed']} / {v['total']}" if v else "-"), ("Run", v["run_id"] if v else "-")]
+        cards = [("1", "Ingestion", ing_state, ing_m, "ingestion", "Open Ingestion"),
+                 ("2", "Transformation", tr_state, tr_m, "transformation", "Open Transformation"),
+                 ("3", "Reporting and BI", rp_state, rp_m, "reporting", "Open Reporting"),
+                 ("4", "Validation", va_state, va_m, "validation", "Open Validation")]
+        for row in (cards[:2], cards[2:]):
+            for col, (n, title, st_, metrics, page_key, btn) in zip(st.columns(2, gap="medium"), row):
+                with col:
+                    _card(n, title, st_, metrics)
+                    if st.button(btn, key=f"home_{page_key}", width="stretch"):
+                        nav.open_page(page_key)
+    with right:
+        _activity()
 
 
 def _steps(run):
@@ -126,10 +175,21 @@ def _step_rows(run):
     return done / total
 
 
+def _extracting(run):
+    """True from the start of a run until the first source table has landed in Bronze."""
+    if run["stage"] != "ingest" or run["ingest_skipped"]:
+        return False
+    snap = ingest.current()
+    t = snap["tables"] if snap else []
+    return not any(x["status"] in ("SUCCESS", "SKIPPED", "FAILED") for x in t)
+
+
 def _chain(run):
-    """The path every run takes, with where it is now: Source, Bronze Ingestion, Silver, Gold."""
-    names = ["Source", "Bronze Ingestion", "Silver", "Gold"]
-    at = {"ingest": 1, "silver": 2, "gold": 3}.get(run["stage"], 4)
+    """The path every run takes, with where it is now: Source Extraction, Bronze Ingestion, Silver, Gold."""
+    names = ["Source Extraction", "Bronze Ingestion", "Silver", "Gold"]
+    at = {"ingest": 1, "silver": 2, "gold": 3, "idle": -1}.get(run["stage"], 4)
+    if _extracting(run):
+        at = 0
     if run["ingest_skipped"]:
         at = max(at, 2)
     parts = []
@@ -147,7 +207,7 @@ def _live():
         return
     frac = _step_rows(run)
     st.markdown(_chain(run), unsafe_allow_html=True)
-    st.progress(min(frac, 1.0), text={"ingest": "Loading source records into Bronze", "silver": "Building Silver", "gold": "Building Gold"}.get(run["stage"], "Working"))
+    st.progress(min(frac, 1.0), text={"ingest": "Extracting source records" if _extracting(run) else "Loading source records into Bronze", "silver": "Building Silver", "gold": "Building Gold"}.get(run["stage"], "Working"))
 
 
 def _result(run, f):
@@ -165,10 +225,14 @@ def _result(run, f):
         st.markdown(f"<div class='bl-done warn'>{line} · {gaps} table(s) need attention, see Transformation</div>", unsafe_allow_html=True)
 
 
-def _run_panel():
+def _run_panel(label, target, why):
     busy = pipeline_run.busy()
     with st.container(border=True, key="home_runner"):
-        a, _mid, b = st.columns([CTRL[0], CTRL[1] + CTRL[2], CTRL[3] + CTRL[4]], vertical_alignment="bottom")
+        t, c = st.columns([3, 1.2], vertical_alignment="center")
+        t.markdown(f"<div class='bl-next'><b>Next step</b><small>{html.escape(why)}</small></div>", unsafe_allow_html=True)
+        if c.button(label, width="stretch", key="home_continue", disabled=busy):
+            nav.open_page(target)
+        a, _mid, b = st.columns([1.2, 2.2, 1.4], vertical_alignment="bottom")
         with a:
             fresh = flow.ingested_through() is None
             rd = flow.pick_date("Run date", "home_date", default=flow.next_day_to_ingest() if fresh else None)
@@ -187,3 +251,5 @@ def _run_panel():
             _result(run, None)
         elif busy:
             st.info("Another run is in progress on the Ingestion or Transformation page.")
+        else:
+            st.markdown(_chain(dict(stage="idle", ingest_skipped=False)), unsafe_allow_html=True)

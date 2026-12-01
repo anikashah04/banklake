@@ -144,10 +144,15 @@ def test_home_continue_button_follows_real_progress():
     assert (label, page) == ("Open Reporting", "reporting") and "5 of 18 reports" in why
 
 
-def test_run_chain_always_starts_at_the_source():
+def test_run_chain_always_starts_at_the_source(monkeypatch):
+    from banklake import ingest
     from bankui.views import home
+    monkeypatch.setattr(ingest, "current", lambda: None)
     out = home._chain(dict(stage="ingest", ingest_skipped=False))
-    assert out.index("Source") < out.index("Bronze Ingestion") < out.index("Silver") < out.index("Gold")
-    assert "bl-st now'>Bronze Ingestion" in out and "bl-st done'>Source" in out
+    assert out.index("Source Extraction") < out.index("Bronze Ingestion") < out.index("Silver") < out.index("Gold")
+    assert "bl-st now'>Source Extraction" in out                       # nothing has landed yet: still extracting
+    monkeypatch.setattr(ingest, "current", lambda: {"tables": [{"status": "SUCCESS"}, {"status": "RUNNING"}]})
+    out = home._chain(dict(stage="ingest", ingest_skipped=False))
+    assert "bl-st now'>Bronze Ingestion" in out and "bl-st done'>Source Extraction" in out
     assert "bl-st done'>Bronze Ingestion" in home._chain(dict(stage="silver", ingest_skipped=False))
     assert "bl-st done'>Bronze Ingestion" in home._chain(dict(stage="gold", ingest_skipped=True))
