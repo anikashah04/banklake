@@ -19,6 +19,22 @@ from bankui.views import etl, home  # noqa: E402
 from banklake import meta  # noqa: E402
 
 meta.init_db()
+
+
+@st.cache_resource
+def _bootstrap() -> bool:
+    """Cold start (Streamlit Cloud wipes the container when an app sleeps): if nothing was ever loaded, build the lake once in the background."""
+    from banklake import pipeline_run, sources  # noqa: PLC0415
+    if meta.query("SELECT 1 FROM ingestion_runs WHERE tables_ok > 0 LIMIT 1"):
+        return False
+    try:
+        pipeline_run.start(sources.latest_business_date())
+        return True
+    except Exception:  # noqa: BLE001 - never block the page
+        return False
+
+
+_BOOTING = _bootstrap()
 theme.apply()
 st.logo(str(HERE / "assets" / "banklake_logo.svg"), size="large")
 
