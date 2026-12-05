@@ -52,8 +52,7 @@ def _header():
     working = pipeline_run.busy()
     dot = "<span class='dot'></span>" if working or last else "<span class='dot off'></span>"
     st.markdown(
-        "<div class='bl-ph'><div><h1>Data Lakehouse Overview</h1>"
-        "<div class='sub'>An overview of ingestion, transformation, reporting and validation across the BankLake medallion layers.</div></div>"
+        "<div class='bl-ph'>"
         f"<div class='meta'><div><div class='k'>Environment</div><div class='v'>{dot}{env}</div></div>"
         f"<div><div class='k'>Last pipeline execution</div><div class='v'>{html.escape(last or 'No run yet')}</div></div></div></div>",
         unsafe_allow_html=True)

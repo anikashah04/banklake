@@ -51,7 +51,7 @@ hr {{ margin: .6rem 0; border-color:{LINE}; }}
 .st-key-bl_head .st-key-bl_refresh button:hover {{ border-color:#6B726F; color:#fff; }}
 
 /* page header (Home) */
-.bl-ph {{ display:flex; align-items:flex-end; justify-content:space-between; gap:2rem; margin:.1rem 0 1rem 0; }}
+.bl-ph {{ display:flex; align-items:flex-end; justify-content:flex-end; gap:2rem; margin:.1rem 0 1rem 0; }}
 .bl-ph h1 {{ margin:0 !important; padding:0 !important; }}
 .bl-ph .sub {{ color:{MUTED}; font-size:.86rem; margin-top:.15rem; max-width:46rem; }}
 .bl-ph .meta {{ display:flex; gap:2rem; }}
